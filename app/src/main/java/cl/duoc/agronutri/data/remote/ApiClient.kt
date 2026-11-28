@@ -7,7 +7,10 @@ import java.util.concurrent.TimeUnit
 
 object ApiClient {
 
-    const val URL_BASE = "http://10.0.2.2:8080/"
+    const val URL_POR_DEFECTO = "http://10.0.2.2:8080/"
+
+    private var urlActual = URL_POR_DEFECTO
+    private var servicio: ApiService? = null
 
     private val clienteHttp = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -15,12 +18,42 @@ object ApiClient {
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    val api: ApiService by lazy {
-        Retrofit.Builder()
-            .baseUrl(URL_BASE)
-            .client(clienteHttp)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(ApiService::class.java)
+    fun normalizar(url: String): String {
+        var texto = url.trim()
+        if (texto.isEmpty()) {
+            return URL_POR_DEFECTO
+        }
+        if (!texto.startsWith("http://") && !texto.startsWith("https://")) {
+            texto = "http://$texto"
+        }
+        if (!texto.endsWith("/")) {
+            texto += "/"
+        }
+        return texto
     }
+
+    @Synchronized
+    fun configurar(url: String) {
+        val limpia = normalizar(url)
+        if (limpia != urlActual) {
+            urlActual = limpia
+            servicio = null
+        }
+    }
+
+    val api: ApiService
+        @Synchronized get() {
+            val actual = servicio
+            if (actual != null) {
+                return actual
+            }
+            val nuevo = Retrofit.Builder()
+                .baseUrl(urlActual)
+                .client(clienteHttp)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(ApiService::class.java)
+            servicio = nuevo
+            return nuevo
+        }
 }

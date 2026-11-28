@@ -23,7 +23,7 @@ object SyncScheduler {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context)
-            .enqueueUniqueWork("sync_ahora", ExistingWorkPolicy.APPEND_OR_REPLACE, tarea)
+            .enqueueUniqueWork("sync_ahora", ExistingWorkPolicy.REPLACE, tarea)
     }
 
     fun programarPeriodica(context: Context) {

@@ -87,7 +87,7 @@ fun AgroNavHost() {
                     fadeIn(tween(Movimiento.LENTO)) + scaleIn(tween(Movimiento.LENTO), initialScale = 0.92f)
                 } else {
                     slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(duracion, easing = curva)) +
-                        fadeIn(tween(duracion))
+                            fadeIn(tween(duracion))
                 }
             }
         ) {
@@ -144,11 +144,17 @@ fun AgroNavHost() {
         }
 
         composable("ajustes") {
+            val servidor by app.prefs.servidor.collectAsState()
             AjustesScreen(
                 tema = tema,
                 perfil = perfil,
+                servidor = servidor,
                 onTema = { app.prefs.cambiarTema(it) },
                 onPerfil = { app.prefs.cambiarPerfil(it) },
+                onProbar = { url ->
+                    app.prefs.cambiarServidor(url)
+                    app.repo.probarConexion()
+                },
                 onAtras = { nav.volver() }
             )
         }

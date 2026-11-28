@@ -70,6 +70,20 @@ class AgroRepository(private val dao: AgroDao, context: Context) {
         SyncScheduler.sincronizarAhora(appContext)
     }
 
+    suspend fun probarConexion(): String {
+        return try {
+            val respuesta = ApiClient.api.ping()
+            if (respuesta.isSuccessful) {
+                pedirSincronizacion()
+                "Conectado al servidor ✓ Sincronizando datos pendientes…"
+            } else {
+                "El servidor respondió ${respuesta.code()}"
+            }
+        } catch (e: Exception) {
+            "No se pudo conectar: ${e.message}"
+        }
+    }
+
     suspend fun sincronizar(): Int {
         val planes = dao.planesPendientes()
         val analisis = dao.analisisPendientes()

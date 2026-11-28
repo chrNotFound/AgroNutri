@@ -4,6 +4,7 @@ import android.app.Application
 import cl.duoc.agronutri.data.AgroRepository
 import cl.duoc.agronutri.data.AppDatabase
 import cl.duoc.agronutri.data.Preferencias
+import cl.duoc.agronutri.data.remote.ApiClient
 import cl.duoc.agronutri.sync.Conectividad
 import cl.duoc.agronutri.sync.Notificaciones
 import cl.duoc.agronutri.sync.SyncScheduler
@@ -16,6 +17,7 @@ class AgroApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ApiClient.configurar(prefs.servidor.value)
         Notificaciones.crearCanal(this)
         SyncScheduler.programarPeriodica(this)
     }
