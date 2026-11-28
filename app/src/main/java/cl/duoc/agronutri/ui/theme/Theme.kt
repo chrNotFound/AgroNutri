@@ -1,6 +1,9 @@
 package cl.duoc.agronutri.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -41,7 +44,40 @@ fun AgroNutriTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) EsquemaOscuro else EsquemaClaro,
+        colorScheme = esquemaAnimado(if (darkTheme) EsquemaOscuro else EsquemaClaro),
         content = content
     )
 }
+
+/** Cambia los colores con una transición suave al pasar de tema claro a oscuro (y viceversa). */
+@Composable
+private fun esquemaAnimado(destino: ColorScheme): ColorScheme {
+    return destino.copy(
+        primary = animar(destino.primary),
+        onPrimary = animar(destino.onPrimary),
+        primaryContainer = animar(destino.primaryContainer),
+        onPrimaryContainer = animar(destino.onPrimaryContainer),
+        secondary = animar(destino.secondary),
+        onSecondary = animar(destino.onSecondary),
+        secondaryContainer = animar(destino.secondaryContainer),
+        onSecondaryContainer = animar(destino.onSecondaryContainer),
+        background = animar(destino.background),
+        onBackground = animar(destino.onBackground),
+        surface = animar(destino.surface),
+        onSurface = animar(destino.onSurface),
+        surfaceVariant = animar(destino.surfaceVariant),
+        onSurfaceVariant = animar(destino.onSurfaceVariant),
+        surfaceContainer = animar(destino.surfaceContainer),
+        surfaceContainerLow = animar(destino.surfaceContainerLow),
+        surfaceContainerHigh = animar(destino.surfaceContainerHigh),
+        surfaceContainerHighest = animar(destino.surfaceContainerHighest),
+        outline = animar(destino.outline),
+        error = animar(destino.error),
+        onError = animar(destino.onError),
+        errorContainer = animar(destino.errorContainer),
+        onErrorContainer = animar(destino.onErrorContainer)
+    )
+}
+
+@Composable
+private fun animar(color: Color): Color = animateColorAsState(color, tween(500), label = "colorTema").value

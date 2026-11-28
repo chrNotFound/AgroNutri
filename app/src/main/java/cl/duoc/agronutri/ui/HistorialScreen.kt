@@ -1,6 +1,10 @@
 package cl.duoc.agronutri.ui
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,7 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -47,21 +51,33 @@ fun HistorialScreen(vm: DetallePlanViewModel, perfil: String, onAtras: () -> Uni
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (programas.isEmpty()) {
-                item { Text("Aún no hay programas guardados para este predio.") }
+                item(key = "vacio") {
+                    Text("Aún no hay programas guardados para este predio.", modifier = Modifier.animateItem().aparecer())
+                }
             }
-            items(programas, key = { it.id }) { prog ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            itemsIndexed(programas, key = { _, prog -> prog.id }) { indice, prog ->
+                Card(Modifier.fillMaxWidth().animateItem().aparecer(indice)) {
+                    // animateContentSize: la tarjeta crece suavemente cuando aparece la observación del asesor.
+                    Column(
+                        Modifier.padding(16.dp).animateContentSize(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "${prog.cultivo} · ${prog.etapa}",
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.weight(1f)
                             )
-                            if (prog.estado == EstadoPrograma.VALIDADO) {
-                                EtiquetaVerde("Validado")
-                            } else {
-                                EtiquetaAmbar("Por validar")
+                            AnimatedContent(
+                                targetState = prog.estado == EstadoPrograma.VALIDADO,
+                                transitionSpec = { transicionRebote() },
+                                label = "estadoPrograma"
+                            ) { validado ->
+                                if (validado) {
+                                    EtiquetaVerde("Validado")
+                                } else {
+                                    EtiquetaAmbar("Por validar")
+                                }
                             }
                         }
                         Text(prog.creadoEn.fecha(), style = MaterialTheme.typography.bodySmall)
@@ -72,16 +88,27 @@ fun HistorialScreen(vm: DetallePlanViewModel, perfil: String, onAtras: () -> Uni
                         if (prog.observacionAsesor != null) {
                             Text("Asesor: ${prog.observacionAsesor}", style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (esAsesor && prog.estado == EstadoPrograma.PENDIENTE) {
-                            Button(onClick = {
-                                observacion = ""
-                                programaAValidar = prog
-                            }) { Text("Validar este programa") }
+                        // El botón de validar desaparece con animación una vez validado.
+                        AnimatedVisibility(visible = esAsesor && prog.estado == EstadoPrograma.PENDIENTE) {
+                            val interaccion = remember { MutableInteractionSource() }
+                            Button(
+                                onClick = {
+                                    observacion = ""
+                                    programaAValidar = prog
+                                },
+                                interactionSource = interaccion,
+                                modifier = Modifier.efectoPresion(interaccion)
+                            ) { Text("Validar este programa") }
                         }
-                        OutlinedButton(onClick = {
-                            val texto = "AgroNutri · ${prog.cultivo} (${prog.etapa})\n${prog.detalle}"
-                            compartirTexto(context, texto)
-                        }) { Text("Compartir") }
+                        val interaccionCompartir = remember { MutableInteractionSource() }
+                        OutlinedButton(
+                            onClick = {
+                                val texto = "AgroNutri · ${prog.cultivo} (${prog.etapa})\n${prog.detalle}"
+                                compartirTexto(context, texto)
+                            },
+                            interactionSource = interaccionCompartir,
+                            modifier = Modifier.efectoPresion(interaccionCompartir)
+                        ) { Text("Compartir") }
                     }
                 }
             }

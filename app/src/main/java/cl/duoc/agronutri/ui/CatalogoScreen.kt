@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -24,9 +24,11 @@ fun CatalogoScreen(onAtras: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { Text("Fertilizantes comerciales", style = MaterialTheme.typography.titleLarge) }
-            items(Catalogo.fertilizantes, key = { it.nombre }) { f ->
-                Card(Modifier.fillMaxWidth()) {
+            item(key = "tituloFertilizantes") {
+                Text("Fertilizantes comerciales", style = MaterialTheme.typography.titleLarge, modifier = Modifier.aparecer(0))
+            }
+            itemsIndexed(Catalogo.fertilizantes, key = { _, f -> f.nombre }) { indice, f ->
+                Card(Modifier.fillMaxWidth().aparecer(indice + 1)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(f.nombre, style = MaterialTheme.typography.titleMedium)
                         Text("Aporta: ${f.nutriente}")
@@ -35,10 +37,16 @@ fun CatalogoScreen(onAtras: () -> Unit) {
                 }
             }
 
-            item { Text("Requerimiento base por cultivo (kg/ha)", style = MaterialTheme.typography.titleLarge) }
-            items(Catalogo.cultivos, key = { it }) { cultivo ->
+            item(key = "tituloCultivos") {
+                Text(
+                    "Requerimiento base por cultivo (kg/ha)",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.aparecer(Catalogo.fertilizantes.size + 1)
+                )
+            }
+            itemsIndexed(Catalogo.cultivos, key = { _, c -> c }) { indice, cultivo ->
                 val r = Catalogo.requerimientoBase(cultivo)
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth().aparecer(Catalogo.fertilizantes.size + indice + 2)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(cultivo, style = MaterialTheme.typography.titleMedium)
                         Text("N ${r.n.fmt()} · P ${r.p.fmt()} · K ${r.k.fmt()} · Ca ${r.ca.fmt()} · Mg ${r.mg.fmt()}")
@@ -46,10 +54,11 @@ fun CatalogoScreen(onAtras: () -> Unit) {
                 }
             }
 
-            item {
+            item(key = "nota") {
                 Text(
                     "Datos ficticios y referenciales para pruebas académicas.",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.aparecer(Movimiento.MAX_CASCADA)
                 )
             }
         }

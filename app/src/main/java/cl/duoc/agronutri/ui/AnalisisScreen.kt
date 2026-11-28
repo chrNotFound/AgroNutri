@@ -1,6 +1,8 @@
 package cl.duoc.agronutri.ui
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +46,9 @@ fun AnalisisScreen(vm: DetallePlanViewModel, onAtras: () -> Unit) {
 
     var errores by remember { mutableStateOf(mapOf<String, String>()) }
     var guardando by remember { mutableStateOf(false) }
+    // Se incrementa con cada intento inválido para hacer temblar los campos con error.
+    var intentosFallidos by remember { mutableStateOf(0) }
+    val interaccionBoton = remember { MutableInteractionSource() }
 
     fun guardar() {
         val entradas = listOf(
@@ -82,6 +87,7 @@ fun AnalisisScreen(vm: DetallePlanViewModel, onAtras: () -> Unit) {
             return
         }
         if (nuevosErrores.isNotEmpty()) {
+            intentosFallidos++
             return
         }
 
@@ -112,34 +118,50 @@ fun AnalisisScreen(vm: DetallePlanViewModel, onAtras: () -> Unit) {
             modifier = Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ChipsSelector(
-                titulo = "¿Qué muestra analizaste?",
-                opciones = listOf(TipoMuestra.SUELO, TipoMuestra.AGUA, TipoMuestra.FOLIAR),
-                seleccion = tipo,
-                etiqueta = { nombreTipo(it) }
-            ) { tipo = it }
+            Column(Modifier.aparecer(0), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipsSelector(
+                    titulo = "¿Qué muestra analizaste?",
+                    opciones = listOf(TipoMuestra.SUELO, TipoMuestra.AGUA, TipoMuestra.FOLIAR),
+                    seleccion = tipo,
+                    etiqueta = { nombreTipo(it) }
+                ) { tipo = it }
+            }
             Text(
                 "Suelo y agua se usan para calcular el programa. Foliar se guarda como respaldo.",
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.aparecer(0)
             )
 
-            Text("Datos básicos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-            CampoNumero("pH", "Referencia suelo: 5.5 a 7.5", ph, errores["pH"]) { ph = it }
-            CampoNumero("Conductividad eléctrica (dS/m)", "Referencia: menos de 2.0", ce, errores["CE"]) { ce = it }
+            Text(
+                "Datos básicos",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp).aparecer(1)
+            )
+            CampoNumero("pH", "Referencia suelo: 5.5 a 7.5", ph, errores["pH"], intentosFallidos, 2) { ph = it }
+            CampoNumero("Conductividad eléctrica (dS/m)", "Referencia: menos de 2.0", ce, errores["CE"], intentosFallidos, 3) { ce = it }
 
-            Text("Macronutrientes (ppm)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-            CampoNumero("Nitrógeno (N)", "Referencia: 20 a 50", n, errores["N"]) { n = it }
-            CampoNumero("Fósforo (P)", "Referencia: 10 a 30", p, errores["P"]) { p = it }
-            CampoNumero("Potasio (K)", "Referencia: 100 a 250", k, errores["K"]) { k = it }
-            CampoNumero("Calcio (Ca)", "Referencia: 800 a 2000", ca, errores["Ca"]) { ca = it }
-            CampoNumero("Magnesio (Mg)", "Referencia: 100 a 400", mg, errores["Mg"], ultimo = true) { mg = it }
+            Text(
+                "Macronutrientes (ppm)",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp).aparecer(4)
+            )
+            CampoNumero("Nitrógeno (N)", "Referencia: 20 a 50", n, errores["N"], intentosFallidos, 5) { n = it }
+            CampoNumero("Fósforo (P)", "Referencia: 10 a 30", p, errores["P"], intentosFallidos, 6) { p = it }
+            CampoNumero("Potasio (K)", "Referencia: 100 a 250", k, errores["K"], intentosFallidos, 7) { k = it }
+            CampoNumero("Calcio (Ca)", "Referencia: 800 a 2000", ca, errores["Ca"], intentosFallidos, 8) { ca = it }
+            CampoNumero("Magnesio (Mg)", "Referencia: 100 a 400", mg, errores["Mg"], intentosFallidos, 8, ultimo = true) { mg = it }
 
             Text(
                 "Puedes dejar vacíos los datos que no mediste. Rangos de referencia ficticios (versión beta).",
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.aparecer(8)
             )
-            Button(onClick = { guardar() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Guardar análisis")
+            Button(
+                onClick = { guardar() },
+                interactionSource = interaccionBoton,
+                modifier = Modifier.fillMaxWidth().aparecer(8).efectoPresion(interaccionBoton)
+            ) {
+                ContenidoBotonCarga("Guardar análisis", guardando)
             }
         }
     }
@@ -151,6 +173,8 @@ private fun CampoNumero(
     ayuda: String,
     valor: String,
     error: String?,
+    intentosFallidos: Int,
+    indice: Int,
     ultimo: Boolean = false,
     onChange: (String) -> Unit
 ) {
@@ -158,13 +182,20 @@ private fun CampoNumero(
         value = valor,
         onValueChange = onChange,
         label = { Text(etiqueta) },
-        supportingText = { Text(error ?: ayuda) },
+        supportingText = {
+            AnimatedContent(error ?: ayuda, transitionSpec = { transicionSuave() }, label = "ayuda$etiqueta") { t ->
+                Text(t)
+            }
+        },
         isError = error != null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Decimal,
             imeAction = if (ultimo) ImeAction.Done else ImeAction.Next
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .aparecer(indice)
+            .sacudir(intentosFallidos, activo = error != null)
     )
 }

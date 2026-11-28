@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 
 object ApiClient {
 
-    const val URL_BASE = "http://192.168.1.8:8080/"
+    const val URL_BASE = "http://10.0.2.2:8080/"
 
     private val clienteHttp = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)

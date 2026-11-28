@@ -1,5 +1,17 @@
 package cl.duoc.agronutri.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,7 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
@@ -31,8 +43,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +71,9 @@ fun PlanesScreen(
     val programas by vm.programas.collectAsState()
     val enLinea by vm.enLinea.collectAsState()
     var busqueda by rememberSaveable { mutableStateOf("") }
+    // El botón flotante entra con rebote un instante después de abrir la pantalla.
+    var mostrarFab by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { mostrarFab = true }
 
     Scaffold(
         topBar = {
@@ -71,8 +88,18 @@ fun PlanesScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onNuevo) {
-                Text("+ Nuevo predio")
+            AnimatedVisibility(
+                visible = mostrarFab,
+                enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn()
+            ) {
+                val interaccion = remember { MutableInteractionSource() }
+                ExtendedFloatingActionButton(
+                    onClick = onNuevo,
+                    interactionSource = interaccion,
+                    modifier = Modifier.efectoPresion(interaccion)
+                ) {
+                    Text("+ Nuevo predio")
+                }
             }
         }
     ) { pad ->
@@ -80,35 +107,52 @@ fun PlanesScreen(
 
             BannerConexion(enLinea)
 
-            if (planes.isEmpty()) {
-                EstadoVacio(onNuevo)
-            } else {
-                val filtrados = planes.filter {
-                    it.predio.contains(busqueda, ignoreCase = true) ||
-                        it.cuartel.contains(busqueda, ignoreCase = true) ||
-                        it.cultivo.contains(busqueda, ignoreCase = true)
-                }
+            AnimatedContent(
+                targetState = planes.isEmpty(),
+                transitionSpec = { transicionSuave() },
+                label = "vacioOLista"
+            ) { vacio ->
+                if (vacio) {
+                    EstadoVacio(onNuevo)
+                } else {
+                    val filtrados = planes.filter {
+                        it.predio.contains(busqueda, ignoreCase = true) ||
+                            it.cuartel.contains(busqueda, ignoreCase = true) ||
+                            it.cultivo.contains(busqueda, ignoreCase = true)
+                    }
 
-                LazyColumn(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        OutlinedTextField(
-                            value = busqueda,
-                            onValueChange = { busqueda = it },
-                            label = { Text("Buscar predio, sector o cultivo") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    LazyColumn(
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item(key = "buscador") {
+                            OutlinedTextField(
+                                value = busqueda,
+                                onValueChange = { busqueda = it },
+                                label = { Text("Buscar predio, sector o cultivo") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().aparecer()
+                            )
+                        }
+                        if (filtrados.isEmpty()) {
+                            item(key = "sinResultados") {
+                                Text(
+                                    "No hay predios que coincidan con la búsqueda.",
+                                    modifier = Modifier.animateItem().aparecer()
+                                )
+                            }
+                        }
+                        itemsIndexed(filtrados, key = { _, plan -> plan.id }) { indice, plan ->
+                            // animateItem: las tarjetas se reordenan, entran y salen suavemente al filtrar.
+                            PlanCard(
+                                plan,
+                                analisis,
+                                programas,
+                                modifier = Modifier.animateItem().aparecer(indice + 1)
+                            ) { onAbrir(plan.id) }
+                        }
+                        item(key = "espacio") { Spacer(Modifier.height(72.dp)) }
                     }
-                    if (filtrados.isEmpty()) {
-                        item { Text("No hay predios que coincidan con la búsqueda.") }
-                    }
-                    items(filtrados, key = { it.id }) { plan ->
-                        PlanCard(plan, analisis, programas) { onAbrir(plan.id) }
-                    }
-                    item { Spacer(Modifier.height(72.dp)) }
                 }
             }
         }
@@ -117,10 +161,15 @@ fun PlanesScreen(
 
 @Composable
 private fun BannerConexion(enLinea: Boolean) {
-    if (!enLinea) {
+    // El aviso se despliega o se recoge cuando cambia la conexión.
+    AnimatedVisibility(
+        visible = !enLinea,
+        enter = expandVertically(tween(Movimiento.NORMAL)) + fadeIn(tween(Movimiento.NORMAL)),
+        exit = shrinkVertically(tween(Movimiento.NORMAL)) + fadeOut(tween(Movimiento.RAPIDO))
+    ) {
         Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Warning, contentDescription = null)
+                Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.latido())
                 Spacer(Modifier.width(8.dp))
                 Text("Sin conexión: todo se guarda en el teléfono.", style = MaterialTheme.typography.bodyMedium)
             }
@@ -135,10 +184,19 @@ private fun EstadoVacio(onNuevo: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Aún no tienes predios", style = MaterialTheme.typography.titleLarge)
-        Text("Crea el primero para registrar análisis y calcular tu programa de fertirriego.")
+        Text("🌾", style = MaterialTheme.typography.displaySmall, modifier = Modifier.aparecer(0).latido())
+        Text("Aún no tienes predios", style = MaterialTheme.typography.titleLarge, modifier = Modifier.aparecer(1))
+        Text(
+            "Crea el primero para registrar análisis y calcular tu programa de fertirriego.",
+            modifier = Modifier.aparecer(2)
+        )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onNuevo) { Text("Crear mi primer predio") }
+        val interaccion = remember { MutableInteractionSource() }
+        Button(
+            onClick = onNuevo,
+            interactionSource = interaccion,
+            modifier = Modifier.aparecer(3).efectoPresion(interaccion)
+        ) { Text("Crear mi primer predio") }
     }
 }
 
@@ -148,14 +206,20 @@ private fun PlanCard(
     plan: PlanEntity,
     analisis: List<AnalisisEntity>,
     programas: List<ProgramaEntity>,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val susAnalisis = analisis.filter { it.planId == plan.id }
     val susProgramas = programas.filter { it.planId == plan.id }
     val tieneValidado = susProgramas.any { it.estado == EstadoPrograma.VALIDADO }
 
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+    val interaccion = remember { MutableInteractionSource() }
+    Card(
+        onClick = onClick,
+        interactionSource = interaccion,
+        modifier = modifier.fillMaxWidth().efectoPresion(interaccion)
+    ) {
+        Row(Modifier.padding(16.dp).animateContentSize(), verticalAlignment = Alignment.Top) {
             Column {
                 Text(plan.predio, style = MaterialTheme.typography.titleMedium)
                 Text("${plan.cuartel} · ${plan.cultivo} · ${plan.etapaFenologica}")
@@ -164,15 +228,32 @@ private fun PlanCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (susAnalisis.isEmpty()) {
-                        EtiquetaAmbar("Sin análisis")
-                    } else {
-                        EtiquetaVerde("Con análisis")
+                    AnimatedContent(
+                        targetState = susAnalisis.isEmpty(),
+                        transitionSpec = { transicionRebote() },
+                        label = "etiquetaAnalisis"
+                    ) { sinAnalisis ->
+                        if (sinAnalisis) {
+                            EtiquetaAmbar("Sin análisis")
+                        } else {
+                            EtiquetaVerde("Con análisis")
+                        }
                     }
-                    if (tieneValidado) {
-                        EtiquetaVerde("Programa validado")
-                    } else if (susProgramas.isNotEmpty()) {
-                        EtiquetaAmbar("Programa por validar")
+                    val estadoPrograma = when {
+                        tieneValidado -> 2
+                        susProgramas.isNotEmpty() -> 1
+                        else -> 0
+                    }
+                    AnimatedContent(
+                        targetState = estadoPrograma,
+                        transitionSpec = { transicionRebote() },
+                        label = "etiquetaPrograma"
+                    ) { estado ->
+                        when (estado) {
+                            2 -> EtiquetaVerde("Programa validado")
+                            1 -> EtiquetaAmbar("Programa por validar")
+                            else -> Spacer(Modifier.width(0.dp))
+                        }
                     }
                 }
             }

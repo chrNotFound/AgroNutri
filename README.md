@@ -28,6 +28,25 @@ El perfil se elige al abrir la app por primera vez y se puede cambiar en Ajustes
 - El total se reparte en una aplicación semanal durante 4, 8 o 4 semanas, según la etapa.
 - Genera alertas si el pH del suelo es menor a 5,5 o mayor a 7,5, o si la conductividad eléctrica del suelo o del agua supera 2,0 dS/m.
 
+## Animaciones
+
+Las animaciones usan Jetpack Compose Animation (viene con el BOM de Compose, no requiere dependencias nuevas). Las reutilizables están en `ui/Animaciones.kt`:
+
+| Animación | Dónde se usa |
+|---|---|
+| Transiciones entre pantallas (deslizar + fundido, inverso al volver) | `Navegacion.kt`, todas las rutas |
+| `aparecer()`: entrada con fundido y subida, en cascada | Todas las pantallas y listas |
+| `efectoPresion()`: la tarjeta o botón se achica al tocarla | Tarjetas de predio, pasos, perfiles y botones principales |
+| `animateItem()`: los elementos se reordenan, entran y salen suavemente | Listas de predios, análisis, fotos, programas y líneas del programa |
+| `sacudir()`: tiembla el campo con error al intentar guardar | Nuevo predio, nuevo análisis, tarjeta de alertas del programa |
+| `latido()`: pulso suave para llamar la atención | Paso "Siguiente", aviso sin conexión, alertas, bienvenida |
+| `ContenidoBotonCarga`: el botón muestra un indicador mientras guarda | Guardar predio, guardar análisis, guardar/validar programa, sacar foto |
+| `numeroAnimado()`: las dosis cuentan desde 0 hasta su valor | Programa de fertirriego |
+| Cambios de estado animados (etiquetas, número → check, verificado/validado) | Predios, detalle del predio, historial |
+| Banner de conexión que se despliega y recoge | Mis predios |
+| Destello de obturador al sacar la foto y transición cámara ↔ lista | Fotos y cámara |
+| Cambio de tema claro/oscuro con transición de colores | `theme/Theme.kt` |
+
 ## Tecnologías
 
 | Uso | Librería |

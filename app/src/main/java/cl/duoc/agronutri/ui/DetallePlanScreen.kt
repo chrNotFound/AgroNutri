@@ -1,6 +1,16 @@
 package cl.duoc.agronutri.ui
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,11 +21,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -59,7 +70,11 @@ fun DetallePlanScreen(
     val p = plan
     if (p == null) {
         Scaffold(topBar = { BarraAtras("Predio", onAtras) }) { pad ->
-            Text("Cargando…", modifier = Modifier.padding(pad).padding(16.dp))
+            Row(Modifier.padding(pad).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.width(24.dp).height(24.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(12.dp))
+                Text("Cargando…")
+            }
         }
         return
     }
@@ -81,8 +96,8 @@ fun DetallePlanScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Card(Modifier.fillMaxWidth()) {
+            item(key = "cabecera") {
+                Card(Modifier.fillMaxWidth().aparecer(0)) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column {
                             Text(p.cultivo, style = MaterialTheme.typography.titleLarge)
@@ -92,10 +107,13 @@ fun DetallePlanScreen(
                 }
             }
 
-            item { Text("Pasos", style = MaterialTheme.typography.titleMedium) }
+            item(key = "tituloPasos") {
+                Text("Pasos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.aparecer(1))
+            }
 
-            item {
+            item(key = "paso1") {
                 PasoCard(
+                    modifier = Modifier.aparecer(2),
                     numero = 1,
                     titulo = "Cargar análisis",
                     detalle = if (analisis.isEmpty()) "Suelo, agua o foliar" else "${analisis.size} registrados",
@@ -104,8 +122,9 @@ fun DetallePlanScreen(
                     onClick = onAnalisis
                 )
             }
-            item {
+            item(key = "paso2") {
                 PasoCard(
+                    modifier = Modifier.aparecer(3),
                     numero = 2,
                     titulo = "Fotos de hojas (opcional)",
                     detalle = if (fotos.isEmpty()) "Registra síntomas de deficiencias" else "${fotos.size} fotos",
@@ -114,8 +133,9 @@ fun DetallePlanScreen(
                     onClick = onFotos
                 )
             }
-            item {
+            item(key = "paso3") {
                 PasoCard(
+                    modifier = Modifier.aparecer(4),
                     numero = 3,
                     titulo = "Ver programa de fertirriego",
                     detalle = if (programas.isEmpty()) "Calculado con tus análisis" else "${programas.size} guardados",
@@ -124,20 +144,32 @@ fun DetallePlanScreen(
                     onClick = onPrograma
                 )
             }
-            item {
-                OutlinedButton(onClick = onHistorial, modifier = Modifier.fillMaxWidth()) {
-                    Text("Historial de programas (${programas.size})")
+            item(key = "historial") {
+                val interaccion = remember { MutableInteractionSource() }
+                OutlinedButton(
+                    onClick = onHistorial,
+                    interactionSource = interaccion,
+                    modifier = Modifier.fillMaxWidth().aparecer(5).efectoPresion(interaccion)
+                ) {
+                    Text("Historial de programas (")
+                    AnimatedContent(programas.size, transitionSpec = { transicionSuave() }, label = "totalProgramas") { total ->
+                        Text("$total")
+                    }
+                    Text(")")
                 }
             }
 
-            item {
-                Text("Análisis registrados", style = MaterialTheme.typography.titleMedium)
+            item(key = "tituloAnalisis") {
+                Text("Análisis registrados", style = MaterialTheme.typography.titleMedium, modifier = Modifier.aparecer(6))
             }
             if (analisis.isEmpty()) {
-                item { Text("Todavía no hay análisis. Empieza por el paso 1.") }
+                item(key = "sinAnalisis") {
+                    Text("Todavía no hay análisis. Empieza por el paso 1.", modifier = Modifier.animateItem().aparecer(7))
+                }
             }
-            items(analisis, key = { it.id }) { a ->
+            itemsIndexed(analisis, key = { _, a -> a.id }) { indice, a ->
                 AnalisisCard(
+                    modifier = Modifier.animateItem().aparecer(indice + 7),
                     a = a,
                     esAsesor = esAsesor,
                     onVerificar = {
@@ -147,7 +179,7 @@ fun DetallePlanScreen(
                     onBorrar = { analisisABorrar = a }
                 )
             }
-            item { Spacer(Modifier.height(24.dp)) }
+            item(key = "espacio") { Spacer(Modifier.height(24.dp)) }
         }
     }
 
@@ -189,6 +221,7 @@ fun DetallePlanScreen(
 
 @Composable
 private fun PasoCard(
+    modifier: Modifier = Modifier,
     numero: Int,
     titulo: String,
     detalle: String,
@@ -196,36 +229,52 @@ private fun PasoCard(
     destacado: Boolean,
     onClick: () -> Unit
 ) {
-    val colores = if (destacado) {
-        CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        )
-    } else {
-        CardDefaults.cardColors()
-    }
+    val normales = CardDefaults.cardColors()
+    // El color de la tarjeta cambia suavemente cuando el paso pasa a ser (o deja de ser) el siguiente.
+    val fondo by animateColorAsState(
+        targetValue = if (destacado) MaterialTheme.colorScheme.primaryContainer else normales.containerColor,
+        animationSpec = tween(Movimiento.LENTO),
+        label = "fondoPaso"
+    )
+    val texto by animateColorAsState(
+        targetValue = if (destacado) MaterialTheme.colorScheme.onPrimaryContainer else normales.contentColor,
+        animationSpec = tween(Movimiento.LENTO),
+        label = "textoPaso"
+    )
+    val interaccion = remember { MutableInteractionSource() }
 
-    Card(onClick = onClick, colors = colores, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (completo) {
-                Icon(
-                    Icons.Default.Check,
-                    contentDescription = "Paso completado",
-                    modifier = Modifier.width(40.dp)
-                )
-            } else {
-                Text(
-                    "$numero",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.width(40.dp)
-                )
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = fondo, contentColor = texto),
+        interactionSource = interaccion,
+        modifier = modifier.fillMaxWidth().efectoPresion(interaccion)
+    ) {
+        Row(Modifier.padding(16.dp).animateContentSize(), verticalAlignment = Alignment.CenterVertically) {
+            // El número se transforma en un check con rebote al completar el paso.
+            AnimatedContent(
+                targetState = completo,
+                transitionSpec = { transicionRebote() },
+                label = "numeroOCheck",
+                modifier = Modifier.width(40.dp)
+            ) { estaCompleto ->
+                if (estaCompleto) {
+                    Icon(Icons.Default.Check, contentDescription = "Paso completado")
+                } else {
+                    Text("$numero", style = MaterialTheme.typography.headlineSmall)
+                }
             }
             Column(Modifier.weight(1f)) {
                 Text(titulo, style = MaterialTheme.typography.titleMedium)
-                Text(detalle, style = MaterialTheme.typography.bodyMedium)
+                AnimatedContent(detalle, transitionSpec = { transicionSuave() }, label = "detallePaso") { d ->
+                    Text(d, style = MaterialTheme.typography.bodyMedium)
+                }
             }
-            if (destacado) {
-                Text("Siguiente", style = MaterialTheme.typography.labelLarge)
+            AnimatedVisibility(
+                visible = destacado,
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut()
+            ) {
+                Text("Siguiente", style = MaterialTheme.typography.labelLarge, modifier = Modifier.latido())
             }
         }
     }
@@ -233,13 +282,14 @@ private fun PasoCard(
 
 @Composable
 private fun AnalisisCard(
+    modifier: Modifier = Modifier,
     a: AnalisisEntity,
     esAsesor: Boolean,
     onVerificar: () -> Unit,
     onBorrar: () -> Unit
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+    Card(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp).animateContentSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "${nombreTipo(a.tipo)} · ${a.creadoEn.fecha()}",
@@ -262,12 +312,20 @@ private fun AnalisisCard(
             Text(texto)
 
             Spacer(Modifier.height(8.dp))
-            if (a.verificado) {
-                EtiquetaVerde("Verificado por asesor")
-            } else {
-                EtiquetaGris("Sin verificar")
-                if (esAsesor) {
-                    TextButton(onClick = onVerificar) { Text("Marcar como verificado") }
+            AnimatedContent(
+                targetState = a.verificado,
+                transitionSpec = { transicionRebote() },
+                label = "verificado"
+            ) { verificado ->
+                if (verificado) {
+                    EtiquetaVerde("Verificado por asesor")
+                } else {
+                    Column {
+                        EtiquetaGris("Sin verificar")
+                        if (esAsesor) {
+                            TextButton(onClick = onVerificar) { Text("Marcar como verificado") }
+                        }
+                    }
                 }
             }
         }

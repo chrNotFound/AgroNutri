@@ -1,6 +1,8 @@
 package cl.duoc.agronutri.ui
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +33,9 @@ fun NuevoPlanScreen(vm: PlanesViewModel, onAtras: () -> Unit) {
     var etapa by rememberSaveable { mutableStateOf(Catalogo.etapas[0]) }
     var intentoGuardar by rememberSaveable { mutableStateOf(false) }
     var guardando by remember { mutableStateOf(false) }
+    // Cada intento fallido incrementa este contador y hace temblar los campos con error.
+    var intentosFallidos by remember { mutableStateOf(0) }
+    val interaccionBoton = remember { MutableInteractionSource() }
 
     Scaffold(topBar = { BarraAtras("Nuevo predio", onAtras) }) { pad ->
         Column(
@@ -42,34 +47,48 @@ fun NuevoPlanScreen(vm: PlanesViewModel, onAtras: () -> Unit) {
                 onValueChange = { predio = it },
                 label = { Text("Nombre del predio") },
                 supportingText = {
-                    if (intentoGuardar && predio.isBlank()) Text("Escribe el nombre del predio")
-                    else Text("Ejemplo: Fundo Los Olivos")
+                    AnimatedContent(intentoGuardar && predio.isBlank(), transitionSpec = { transicionSuave() }, label = "ayudaPredio") { error ->
+                        if (error) Text("Escribe el nombre del predio") else Text("Ejemplo: Fundo Los Olivos")
+                    }
                 },
                 isError = intentoGuardar && predio.isBlank(),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aparecer(0)
+                    .sacudir(intentosFallidos, activo = predio.isBlank())
             )
             OutlinedTextField(
                 value = cuartel,
                 onValueChange = { cuartel = it },
                 label = { Text("Sector de riego o cuartel") },
                 supportingText = {
-                    if (intentoGuardar && cuartel.isBlank()) Text("Escribe el sector de riego")
-                    else Text("Ejemplo: Cuartel 3")
+                    AnimatedContent(intentoGuardar && cuartel.isBlank(), transitionSpec = { transicionSuave() }, label = "ayudaCuartel") { error ->
+                        if (error) Text("Escribe el sector de riego") else Text("Ejemplo: Cuartel 3")
+                    }
                 },
                 isError = intentoGuardar && cuartel.isBlank(),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aparecer(1)
+                    .sacudir(intentosFallidos, activo = cuartel.isBlank())
             )
 
-            ChipsSelector("Cultivo", Catalogo.cultivos, cultivo) { cultivo = it }
+            Column(Modifier.aparecer(2), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipsSelector("Cultivo", Catalogo.cultivos, cultivo) { cultivo = it }
+            }
 
-            ChipsSelector("Etapa fenológica", Catalogo.etapas, etapa) { etapa = it }
+            Column(Modifier.aparecer(3), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipsSelector("Etapa fenológica", Catalogo.etapas, etapa) { etapa = it }
+            }
 
             Button(
                 onClick = {
                     intentoGuardar = true
-                    if (predio.isNotBlank() && cuartel.isNotBlank() && !guardando) {
+                    if (predio.isBlank() || cuartel.isBlank()) {
+                        intentosFallidos++
+                    } else if (!guardando) {
                         guardando = true
                         vm.crear(predio, cuartel, cultivo, etapa) {
                             Toast.makeText(context, "Predio guardado", Toast.LENGTH_SHORT).show()
@@ -77,8 +96,9 @@ fun NuevoPlanScreen(vm: PlanesViewModel, onAtras: () -> Unit) {
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Guardar predio") }
+                interactionSource = interaccionBoton,
+                modifier = Modifier.fillMaxWidth().aparecer(4).efectoPresion(interaccionBoton)
+            ) { ContenidoBotonCarga("Guardar predio", guardando) }
         }
     }
 }

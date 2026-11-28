@@ -1,5 +1,12 @@
 package cl.duoc.agronutri.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,16 +34,63 @@ fun AgroNavHost() {
 
     val inicio = remember { if (app.prefs.perfil.value.isBlank()) "bienvenida" else "planes" }
 
-    NavHost(navController = nav, startDestination = inicio) {
+    val duracion = Movimiento.NORMAL
+    val curva = FastOutSlowInEasing
 
-        composable("bienvenida") {
+    NavHost(
+        navController = nav,
+        startDestination = inicio,
+        // Al avanzar: la pantalla nueva entra desde la derecha y la anterior se desplaza un poco y se atenúa.
+        enterTransition = {
+            slideIntoContainer(
+                AnimatedContentTransitionScope.SlideDirection.Start,
+                tween(duracion, easing = curva)
+            ) + fadeIn(tween(duracion))
+        },
+        exitTransition = {
+            slideOutOfContainer(
+                AnimatedContentTransitionScope.SlideDirection.Start,
+                tween(duracion, easing = curva),
+                targetOffset = { it / 4 }
+            ) + fadeOut(tween(duracion))
+        },
+        // Al volver: el movimiento es el inverso.
+        popEnterTransition = {
+            slideIntoContainer(
+                AnimatedContentTransitionScope.SlideDirection.End,
+                tween(duracion, easing = curva),
+                initialOffset = { it / 4 }
+            ) + fadeIn(tween(duracion))
+        },
+        popExitTransition = {
+            slideOutOfContainer(
+                AnimatedContentTransitionScope.SlideDirection.End,
+                tween(duracion, easing = curva)
+            ) + fadeOut(tween(duracion))
+        }
+    ) {
+
+        composable(
+            "bienvenida",
+            exitTransition = { fadeOut(tween(Movimiento.LENTO)) + scaleOut(tween(Movimiento.LENTO), targetScale = 1.1f) }
+        ) {
             BienvenidaScreen(onElegir = { perfilElegido ->
                 app.prefs.cambiarPerfil(perfilElegido)
                 nav.navigate("planes") { popUpTo("bienvenida") { inclusive = true } }
             })
         }
 
-        composable("planes") {
+        composable(
+            "planes",
+            enterTransition = {
+                if (initialState.destination.route == "bienvenida") {
+                    fadeIn(tween(Movimiento.LENTO)) + scaleIn(tween(Movimiento.LENTO), initialScale = 0.92f)
+                } else {
+                    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(duracion, easing = curva)) +
+                        fadeIn(tween(duracion))
+                }
+            }
+        ) {
             val vm: PlanesViewModel = viewModel(factory = PlanesViewModelFactory(app.repo, app.conectividad))
             PlanesScreen(
                 vm = vm,
